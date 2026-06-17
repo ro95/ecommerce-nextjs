@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Image from 'next/image'
 import type { CartItem } from '@shared/types'
 import { formatPrice } from '@/lib/format'
 import { QuantityStepper } from './QuantityStepper'
@@ -13,25 +14,18 @@ interface CartLineProps {
   onRemove: () => void
 }
 
-export function CartLine({
-  item,
-  onIncrement,
-  onDecrement,
-  onRemove,
-}: CartLineProps): ReactNode {
+export function CartLine({ item, onIncrement, onDecrement, onRemove }: CartLineProps): ReactNode {
   const { product, quantity } = item
   const lineTotal = product.price * quantity
 
   return (
     <li className={styles.line}>
-      <img
+      <Image
         className={styles.image}
         src={product.image}
         alt=""
         width={IMAGE_SIZE}
         height={IMAGE_SIZE}
-        loading="lazy"
-        decoding="async"
       />
       <div className={styles.info}>
         <h2 className={styles.title}>{product.title}</h2>

@@ -1,3 +1,5 @@
+'use client'
+
 import { createContext, use, type ReactNode } from 'react'
 import { useActorRef } from '@xstate/react'
 import type { ActorRefFrom } from 'xstate'
@@ -42,7 +44,6 @@ export function CartProvider({ children }: { children: ReactNode }): ReactNode {
   return <CartActorContext.Provider value={actorRef}>{children}</CartActorContext.Provider>
 }
 
-// eslint-disable-next-line react-refresh/only-export-components -- context hook colocated with its provider
 export function useCartActor(): CartActorRef {
   const actorRef = use(CartActorContext)
   if (!actorRef) {

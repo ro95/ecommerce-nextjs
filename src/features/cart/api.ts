@@ -1,13 +1,5 @@
 import type { CartItem } from '@shared/types'
-
-/**
- * Body sent to the BFF when syncing the cart. The server validates and echoes
- * success; it does NOT persist (FakeStore writes are simulated — see CLAUDE.md).
- * We send a minimal projection (id + quantity), not the full product objects.
- */
-interface SyncCartBody {
-  items: { productId: number; quantity: number }[]
-}
+import { syncCartAction } from './syncCart.action'
 
 /**
  * Failure-simulation hook for demonstrating the optimistic rollback.
@@ -34,20 +26,13 @@ export async function syncCart(items: CartItem[]): Promise<void> {
     throw new Error('Forced cart sync failure (debug: __FORCE_CART_ERROR__).')
   }
 
-  const body: SyncCartBody = {
+  // Send a minimal projection (id + quantity), not the full product objects.
+  // `syncCartAction` is a Server Action: Next turns this call into an RPC, the
+  // server re-validates with Zod and echoes success (FakeStore writes are fake).
+  await syncCartAction({
     items: items.map((item) => ({
       productId: item.product.id,
       quantity: item.quantity,
     })),
-  }
-
-  const response = await fetch('/api/cart', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
   })
-
-  if (!response.ok) {
-    throw new Error(`Cart sync failed: ${response.status} ${response.statusText}`)
-  }
 }

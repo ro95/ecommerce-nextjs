@@ -1,3 +1,5 @@
+'use client'
+
 import type { ReactNode } from 'react'
 import { useCart } from '@/features/cart/useCart'
 import styles from './CartSyncStatus.module.css'
