@@ -1,99 +1,107 @@
 # CLAUDE.md
 
 > Contexte projet, lu automatiquement par Claude Code et les subagents.
-> Exigences fonctionnelles & critères d'évaluation : voir [Instruction.md](Instruction.md)
-> (source de vérité immuable — non dupliquée ici). Ce fichier = **comment on travaille**.
+> Ce fichier = **comment on travaille** sur ce repo.
 
 ## 1. Nature du projet
 
-- Type : **Front React + serveur SSR Node maison** (fullstack léger, pas de DB).
-- But en une phrase : MVP e-commerce (galerie produits **PLP** + **panier**), kata de test technique **Senior Frontend**.
-- Statut : POC d'évaluation **mais exigence production-grade explicite** (le brief évalue archi, perf et trade-offs autant que la feature). Pas de raccourci « POC jetable ».
+- Type : **application Next.js (App Router)** fullstack légère, sans base de données.
+- But en une phrase : MVP e-commerce (galerie produits **PLP** + **panier**), démo Senior Frontend.
+- Statut : POC d'évaluation **avec exigence production-grade** (archi, perf, sécurité et trade-offs comptent autant que la feature). Pas de raccourci jetable.
+- Historique : ce projet a été **migré depuis un SSR custom (Vite + Express)** vers Next.js. Toute l'infra serveur maison (`/server`, points d'entrée SSR, TanStack Query pour le dehydrate/hydrate) a été retirée au profit des primitives natives de Next (RSC, Server Actions, cache `fetch`).
 
 ## 2. Stack réelle
 
-Front :
+Framework / rendu :
 
-- Paradigme : **React** → agent `frontend-expert`.
-- Framework : **aucun meta-framework** (Next.js / Nuxt **interdits** par le brief). **Vite + SSR custom**.
-- React : **19.x** (≥ 19.0.1 — voir note sécurité), `renderToPipeableStream` pour le streaming SSR.
-- TypeScript : **5.x, mode strict ON** (pas de `any`).
-- Styling : **CSS Modules** (zéro runtime, scoping — choix orienté perf).
-- Build : **Vite** (client + bundle SSR).
-- Lib JS du projet : **TanStack Query** (cache data + dehydrate/hydrate SSR), **Zustand** (store panier + persistence), **XState** (machine optimistic/rollback du panier).
+- **Next.js 15.5.x**, App Router. **Server Components par défaut**, `"use client"` au plus bas niveau de l'arbre, uniquement quand l'interactivité l'exige.
+- **React 19.2.x** / **react-dom 19.2.x** (≥ 19.0.1 — voir note sécurité §6).
+- **TypeScript 5.x, mode strict ON** (pas de `any`, types explicites aux frontières).
+- Styling : **CSS Modules** (zéro runtime, scoping statique — choix orienté perf). Police via **@fontsource/poppins** (importée dans `app/layout.tsx`). Tokens de design dans `src/styles/variables.css`.
+- Images : **next/image** (optimisation + `sizes`/`priority` pour le LCP).
 
-Back (serveur SSR + BFF maison, pas une API métier) :
+Données & état :
 
-- Runtime / framework : **Node + Express** (Vite middleware en dev ; static + render SSR en prod) → agent `backend-expert`.
-- ORM / accès data : **aucun** — proxy BFF vers l'API publique **FakeStore** (`https://fakestoreapi.com/products`) avec couche de cache.
-- Base : **aucune base de données**. Ne JAMAIS committer de secret.
+- **Pas d'API métier, pas de DB.** La data produits vient de l'API publique **FakeStore** (`https://fakestoreapi.com/products`).
+- Accès data : **RSC + `fetch` direct** dans `src/lib/server/fakestore.ts` (`import 'server-only'`), avec le **cache natif de Next** (`next: { revalidate }`, ISR) et **validation Zod** des réponses upstream.
+- **Pas de TanStack Query** (supprimé à la migration : la PLP est rendue côté serveur, le panier vit côté client).
+- Panier : **Zustand** (store + persistance localStorage, `skipHydration`) + **XState** (machine optimistic/rollback). Synchronisation via une **Server Action** (`src/features/cart/syncCart.action.ts`), pas un endpoint HTTP.
+- **Zod** : valider les réponses FakeStore (côté serveur) et l'input de la Server Action panier.
 
-> Note sécurité : React étant présent, vérifier en pré-déploiement le correctif CVE-2025-55182 (React ≥ 19.0.1). Version figée ci-dessus pour permettre de trancher sans demander.
-
-## 3. Scripts (à créer en Phase 0/1)
+## 3. Scripts
 
 - Install : `npm install`
-- Dev : `npm run dev` (serveur SSR + Vite HMR)
-- Build : `npm run build` (build client + serveur SSR)
-- Preview prod : `npm run preview` (serveur SSR en mode prod)
-- Lint : `npm run lint`
+- Dev : `npm run dev` (Next dev server)
+- Build : `npm run build`
+- Preview prod : `npm run start` (après `build`)
+- Lint : `npm run lint` (ESLint flat config + plugin Next)
 - Typecheck : `npm run typecheck` (`tsc --noEmit`)
-- Tests : `npm run test` (Vitest, projets node + jsdom)
+- Tests : `npm run test` (Vitest, environnement jsdom)
+- Watch tests : `npm run test:watch`
 - Couverture : `npm run test:coverage`
-- Bundle analysis : `npm run analyze` (treemap)
+- Format : `npm run format` (Prettier)
 
-## 4. Tests et formulaires
+## 4. Tests
 
-- Runner : **Vitest**.
-- Outillage front : **Testing Library + user-event** (unit/intégration). Pas d'E2E navigateur (les parcours sont couverts en intégration).
-- Outillage back : **Vitest + supertest** sur le serveur SSR / BFF.
-- Lib de formulaire : **natif** (recherche/filtres uniquement, pas de gros formulaire).
-- Validation : **Zod** (valider les réponses de l'API FakeStore côté BFF).
+- Runner : **Vitest** (un seul environnement **jsdom** ; le projet serveur Node a disparu avec le SSR custom).
+- Config : `vitest.config.mts` (ESM ; `@vitejs/plugin-react` + `vite-tsconfig-paths` pour les alias `@/` et `@shared/`). PostCSS inline vide pour ne pas hériter d'une config Tailwind/PostCSS d'un dossier parent.
+- Outillage front : **Testing Library + user-event** (unit / intégration / comportement).
+- Validation : **Zod**.
 
 Frontières NON négociables à couvrir (un trou ici = point d'arrêt) :
 
-- **Panier — optimistic update** : tester le **rollback sur erreur**, pas seulement le happy path.
-- **BFF / cache** : tester le cas **API indisponible** (network failure) → dégradation gracieuse.
-- **Hydratation SSR** : aucun mismatch serveur/client.
+- **Panier — optimistic update** : tester le **rollback sur erreur** (hook debug `__FORCE_CART_ERROR__`), pas seulement le happy path.
+- **Data serveur** : la validation Zod rejette un payload upstream corrompu ; le cas API indisponible lève une `UpstreamError` typée et dégrade proprement (la page rend un état d'erreur + bouton retry).
 
 Légitimement non testé (pas un trou) :
 
 - Composants purement présentationnels sans logique.
+- Le rendu pixel / le layout responsive (vérif manuelle, voir §7).
 
 ## 5. Data
 
-- MCP data connecté : **aucun**.
-- Migration : **N/A** (pas de base de données).
-- Données issues de l'API publique FakeStore via le BFF ; le panier vit côté client (les mutations POST de l'API sont factices, ne pas s'appuyer dessus).
+- MCP data connecté : **aucun**. Migration : **N/A** (pas de DB).
+- Lecture produits via `fetchProducts()` / `fetchProductById(id)` dans `src/lib/server/fakestore.ts`.
+- Le panier vit côté client (Zustand + localStorage). Les écritures FakeStore (POST/PUT) sont **factices** : ne pas s'appuyer dessus. La Server Action panier re-valide l'input et renvoie un succès simulé.
+- Variables d'env (toutes optionnelles, valeurs par défaut sûres) : `UPSTREAM_API_URL`, `UPSTREAM_TIMEOUT_MS`, `PRODUCTS_REVALIDATE_S`. **Ne jamais committer de secret.**
 
-## 6. Déploiement
+## 6. Sécurité
 
-- Cible : **exécution locale** (live demo pour l'interview) ; déploiement distant optionnel (bonus).
-- Qui déclenche : **l'humain uniquement** — l'agent prépare et rend la main.
-- Pré-déploiement attendu : build + lint + typecheck + tests verts + contrôle Web Vitals / Lighthouse.
+- **CVE-2025-55182 (RSC / React2Shell, RCE non authentifiée, CVSS 10.0)** : nécessite **React ≥ 19.0.1** et une version Next patchée. Versions actuelles (React 19.2, Next 15.5) **OK**. À re-vérifier en pré-déploiement à chaque bump.
+- **CSP par nonce** : `middleware.ts` génère un nonce par requête et pose la `Content-Security-Policy` — **en production uniquement** (en dev, retourne `NextResponse.next()` pour ne pas casser le HMR).
+- **Headers statiques** : `next.config.ts` → `headers()` pose `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS, `X-DNS-Prefetch-Control`.
+- `next/image` autorise `fakestoreapi.com` via `images.remotePatterns`.
+- Ne jamais logguer un secret, ne jamais hardcoder une clé.
 
 ## 7. Design review
 
 - Outil de diff visuel : **NON** (aucune maquette Figma fournie).
-- L'agent fait une **vérification visuelle manuelle responsive à 1440 / 768 / 375** (le brief évalue l'« Adaptability ») et le signale comme non automatisé dans le handoff.
+- Vérification visuelle **manuelle responsive à 1440 / 768 / 375** (le brief évalue l'« Adaptability »), signalée comme non automatisée dans le handoff.
 
 ## 8. Conventions locales (priment sur les défauts des agents)
 
-- Structure de dossiers imposée : `/server` (back), `/src` (front), `/shared` (types contractuels), `/public`.
-- **Contrat front/back = `/shared/types.ts`** : ne pas le casser sans synchro entre les deux agents.
-- TS strict, pas de `any` ; types explicites aux frontières.
-- Pas de logique métier dans les composants UI (extraire en hooks / store / machine).
+- Structure imposée :
+  - `app/` : routes App Router (`layout.tsx`, `page.tsx`, `cart/page.tsx`, `not-found.tsx`), Server Components par défaut.
+  - `src/` : `features/` (products, cart), `components/`, `lib/` (dont `lib/server/` pour le code `server-only`), `styles/`.
+  - `shared/types.ts` : **contrat de types** (schémas Zod + types dérivés) partagé app/serveur.
+  - `public/` : assets statiques.
+- **Frontière RSC / client** : un composant qui utilise hooks, state, events ou `next/navigation` porte `'use client'`. Garder cette directive au plus bas niveau possible.
+- TS strict, pas de `any`. Pas de logique métier dans les composants UI (extraire en hooks / store / machine).
+- Pas de nombre / chaîne magique : constante nommée ou token.
 - Commits **atomiques et lisibles** (l'historique est un critère d'évaluation).
-- Tout trade-off non trivial : commenter le « pourquoi » **et** le consigner dans le README.
+- Tout trade-off non trivial : commenter le « pourquoi » **et** le consigner (README / docs).
 
 ## 9. Pièges connus de ce repo
 
-- **Meta-frameworks interdits** : ne jamais « simplifier » en proposant Next/Nuxt. Le SSR maison est volontaire (c'est l'axe d'évaluation principal).
-- **SSR maison** : attention aux mismatches d'hydratation et au double-fetch — passer par dehydrate/hydrate de TanStack Query.
-- **API FakeStore** : lecture seule fiable ; les écritures (POST/PUT) sont simulées et ne persistent pas.
+- **Frontière serveur/client** : ne pas importer `src/lib/server/*` (marqué `server-only`) depuis un composant client. Les données serveur descendent en props vers les composants `'use client'`.
+- **next/image en mode `fill`** : le parent doit être `position: relative` (cf. `ProductCard.module.css`). Pas de `width`/`height` sur l'`<img>` en mode `fill`.
+- **Server Actions** : toujours `async` (un fichier `'use server'` n'exporte que des fonctions async).
+- **FakeStore** : lecture seule fiable ; les écritures sont simulées et ne persistent pas.
+- **Pollution PostCSS** : une config Tailwind/PostCSS présente dans un dossier parent (ex. `~`) peut être ramassée par la recherche ascendante. Neutralisé côté tests via `css.postcss` inline dans `vitest.config.mts`. Le build Next n'est pas affecté (il ne lit que la config racine du projet).
+- **Hydratation panier** : `persist` est en `skipHydration` ; le store démarre vide côté serveur et client (pas de mismatch) puis se réhydrate côté client via `useHydrateCart`.
 
 ## 10. Frontière agents (rappel)
 
-- 🟩 `frontend-expert` → `/src` : PLP, panier (Zustand + XState), perf client, a11y.
-- 🟦 `backend-expert` → `/server` : serveur SSR streaming, BFF + cache FakeStore, security headers.
-- 🤝 Contrat → `/shared/types.ts`.
+- 🟩 `frontend-expert` → `app/`, `src/features`, `src/components`, `src/styles` : PLP, panier (Zustand + XState), perf client, a11y, RSC/client.
+- 🟦 `backend-expert` → `src/lib/server`, `middleware.ts`, `next.config.ts`, Server Actions : data layer FakeStore + cache, validation Zod, security headers/CSP.
+- 🤝 Contrat → `shared/types.ts`.
