@@ -1,38 +1,52 @@
+'use client'
+
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { CartBadge } from '@/features/cart/components/CartBadge'
 import styles from './Header.module.css'
 
-function navLinkClassName({ isActive }: { isActive: boolean }): string {
+function navLinkClassName(isActive: boolean): string {
   // CSS-module access is `string | undefined` under noUncheckedIndexedAccess;
   // filter falsy values so the joined className never contains "undefined".
   return [styles.navLink, isActive && styles.navLinkActive].filter(Boolean).join(' ')
 }
 
 /**
- * Global site header. Server-renderable (no client interactivity yet).
- *
- * The `cartSlot` reserves space for the cart count indicator wired in Phase 2,
- * so introducing the badge later will not cause cumulative layout shift (CLS).
+ * Global site header. A Client Component because the active-link state is
+ * derived from the current pathname (`usePathname`); the cart count badge
+ * occupies a reserved fixed-size slot so revealing it causes no layout shift.
  */
 export function Header(): ReactNode {
+  const pathname = usePathname()
+  const isHome = pathname === '/'
+  const isCart = pathname.startsWith('/cart')
+
   return (
     <header className={styles.header}>
       <div className={styles.inner}>
-        <NavLink to="/" className={styles.brand}>
+        <Link href="/" className={styles.brand}>
           Carrefour eshop
-        </NavLink>
+        </Link>
         <nav className={styles.nav} aria-label="Primary">
-          <NavLink to="/" end className={navLinkClassName}>
+          <Link
+            href="/"
+            className={navLinkClassName(isHome)}
+            aria-current={isHome ? 'page' : undefined}
+          >
             Products
-          </NavLink>
-          <NavLink to="/cart" className={navLinkClassName}>
+          </Link>
+          <Link
+            href="/cart"
+            className={navLinkClassName(isCart)}
+            aria-current={isCart ? 'page' : undefined}
+          >
             Cart
             {/* Reserved fixed-size slot → revealing the badge causes no CLS. */}
             <span className={styles.cartSlot}>
               <CartBadge />
             </span>
-          </NavLink>
+          </Link>
         </nav>
       </div>
     </header>
