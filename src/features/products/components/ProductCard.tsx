@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Image from 'next/image'
 import type { Product } from '@shared/types'
 import { formatPrice } from '@/lib/format'
 import { useCart } from '@/features/cart/useCart'
@@ -6,11 +7,8 @@ import { Rating } from './Rating'
 import { HighlightedText } from './HighlightedText'
 import styles from './ProductCard.module.css'
 
-/**
- * Fixed image box dimensions. Reserving the aspect ratio in CSS (not just here)
- * prevents cumulative layout shift while the product image loads.
- */
-const IMAGE_SIZE = 240
+/** Responsive image hint: ~2 columns under 768px, a fixed box above. */
+const IMAGE_SIZES = '(max-width: 768px) 45vw, 240px'
 
 interface ProductCardProps {
   product: Product
@@ -33,15 +31,13 @@ export function ProductCard({
   return (
     <article className={styles.card}>
       <div className={styles.media}>
-        <img
+        <Image
           className={styles.image}
           src={product.image}
           alt={product.title}
-          width={IMAGE_SIZE}
-          height={IMAGE_SIZE}
-          loading={priority ? 'eager' : 'lazy'}
-          decoding="async"
-          fetchPriority={priority ? 'high' : 'auto'}
+          fill
+          sizes={IMAGE_SIZES}
+          priority={priority}
         />
       </div>
       <div className={styles.body}>
@@ -51,11 +47,7 @@ export function ProductCard({
         <Rating rating={product.rating} />
         <div className={styles.footer}>
           <span className={styles.price}>{formatPrice(product.price)}</span>
-          <button
-            type="button"
-            className={styles.addButton}
-            onClick={() => addProduct(product)}
-          >
+          <button type="button" className={styles.addButton} onClick={() => addProduct(product)}>
             Add to cart
             <span className={styles.srOnly}> {product.title}</span>
           </button>
