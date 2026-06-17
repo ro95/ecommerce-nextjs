@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
+import { headers } from 'next/headers'
 import '@fontsource/poppins/latin-400.css'
 import '@fontsource/poppins/latin-500.css'
 import '@fontsource/poppins/latin-600.css'
@@ -28,7 +29,20 @@ export const metadata: Metadata = {
  * `CartSyncStatus` lives here (not per-route) so a failed cart sync is surfaced
  * from any page, including an add-to-cart failure triggered on the PLP.
  */
-export default function RootLayout({ children }: { children: ReactNode }): ReactNode {
+export default async function RootLayout({
+  children,
+}: {
+  children: ReactNode
+}): Promise<ReactNode> {
+  // Reading the per-request CSP nonce opts every route into dynamic rendering.
+  // This is REQUIRED for nonce-based CSP: Next can only stamp the nonce onto its
+  // <script> tags when the HTML is produced per request. A statically prerendered
+  // page carries no nonce, so `script-src 'strict-dynamic'` blocks every script
+  // and the client never hydrates (the PLP would stay stuck on its skeleton).
+  // The upstream `fetch` stays cached (revalidate), so per-request rendering does
+  // not translate into per-request upstream calls.
+  await headers()
+
   return (
     <html lang="en">
       <body>
