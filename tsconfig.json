@@ -4,8 +4,11 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "jsx": "react-jsx",
+    "jsx": "preserve",
     "useDefineForClassFields": true,
+    "allowJs": true,
+    "incremental": true,
+    "plugins": [{ "name": "next" }],
 
     /* Strictness — type-safety is an explicit evaluation criterion */
     "strict": true,
@@ -15,28 +18,19 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
 
-    /* Module interop / SSR-friendly ESM */
-    "verbatimModuleSyntax": true,
+    /* Module interop */
     "isolatedModules": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "allowImportingTsExtensions": true,
     "noEmit": true,
 
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],
       "@shared/*": ["shared/*"]
-    },
-    "types": ["vite/client", "node"]
+    }
   },
-  "include": [
-    "src",
-    "server",
-    "shared",
-    "vite.config.ts",
-    "vitest.workspace.ts",
-    "vitest.setup.ts"
-  ]
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", "vitest.setup.ts"],
+  "exclude": ["node_modules", ".next", "coverage", "vitest.config.ts"]
 }
