@@ -1,10 +1,10 @@
 /**
- * Shared contract between the front (`/src`) and the SSR/BFF server (`/server`).
+ * Shared domain contract consumed across the app (Server Components, Client
+ * Components, Server Actions).
  *
- * Zod is the single source of truth: the BFF validates upstream API responses
- * against these schemas (runtime safety at the network boundary), and the front
- * consumes the inferred TypeScript types. Do not break this contract without
- * syncing both sides.
+ * Zod is the single source of truth: the server data layer validates upstream
+ * API responses against these schemas (runtime safety at the network boundary),
+ * and the rest of the app consumes the inferred TypeScript types.
  */
 import { z } from 'zod'
 
@@ -14,7 +14,7 @@ export const RatingSchema = z.object({
   count: z.number().int().nonnegative(),
 })
 
-/** A single product as exposed by the BFF (mirrors FakeStore, validated). */
+/** A single product (mirrors FakeStore, validated). */
 export const ProductSchema = z.object({
   id: z.number().int().positive(),
   title: z.string().min(1),
@@ -46,9 +46,4 @@ export interface CartTotals {
 export interface PersistedCart {
   version: number
   items: CartItem[]
-}
-
-/** Stable envelope for BFF list responses (lets us add meta without breaking callers). */
-export interface ProductsResponse {
-  products: Product[]
 }
